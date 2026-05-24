@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Particle Simulation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0a;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        .particle-selection-hud {
+            position: fixed;
+            pointer-events: none;
+            z-index: 48;
+            box-sizing: border-box;
+            display: none;
+        }
+
+        .particle-selection-hud.is-visible {
+            display: block;
+        }
+
+        .particle-selection-banner {
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 6px);
+            transform: translateX(-50%);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 6px;
+            border-radius: 8px;
+            background: rgba(10, 10, 10, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            pointer-events: auto;
+            white-space: nowrap;
+        }
+
+        .particle-selection-count {
+            font-size: 11px;
+            color: #ddd;
+            font-variant-numeric: tabular-nums;
+            font-family: 'Courier New', monospace;
+        }
+
+        .particle-selection-clear {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            margin: 0;
+            border: 1px solid #444;
+            border-radius: 4px;
+            background: #222;
+            color: #aaa;
+            font-size: 14px;
+            line-height: 1;
+            cursor: pointer;
+            font-family: inherit;
+            flex-shrink: 0;
+        }
+
+        .particle-selection-clear:hover {
+            background: #333;
+            border-color: #6b9;
+            color: #fff;
+        }
+
+        .particle-selection-outline {
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: transparent;
+        }
+
+        .controls {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: rgba(10, 10, 10, 0.9);
+            padding: 8px 9px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            max-width: 320px;
+            font-size: 12px;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .color-sliders {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .color-sliders-title {
+            color: #ccc;
+            font-size: 11px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #999;
+        }
+
+        .color-slider-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .color-slider-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            justify-content: space-between;
+        }
+
+        .color-slider-item label {
+            color: #ccc;
+            font-size: 11px;
+            min-width: 50px;
+        }
+
+        .color-slider-item .current-count {
+            color: #999;
+            font-size: 10px;
+            min-width: 50px;
+            text-align: left;
+            font-family: 'Courier New', monospace;
+        }
+
+        .color-slider-item input[type="range"] {
+            width: 110px;
+            flex-shrink: 0;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: #444;
+            border-radius: 3px;
+            outline: none;
+            transition: background 0.2s;
+        }
+
+        .color-slider-item input[type="range"]:hover {
+            background: #555;
+        }
+
+        .color-slider-item input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--thumb-color, #6b9);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .color-slider-item input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .color-slider-item input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--thumb-color, #6b9);
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+
+        .color-slider-item input[type="range"]::-moz-range-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .color-slider-item .target-count {
+            color: #ccc;
+            font-size: 10px;
+            min-width: 50px;
+            text-align: right;
+            font-family: 'Courier New', monospace;
+        }
+
+        .color-slider-item .max-button {
+            padding: 2px 6px;
+            background: #222;
+            border: 1px solid #444;
+            color: #999;
+            font-size: 9px;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            flex-shrink: 0;
+            min-width: 28px;
+        }
+
+        .color-slider-item .max-button:hover {
+            background: #333;
+            border-color: #6b9;
+            color: #ccc;
+        }
+
+        .color-slider-item .max-button:active {
+            background: #444;
+        }
+
+        .spawn-rate-section {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .spawn-rate-title {
+            color: #999;
+            font-size: 11px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .spawn-rate-buttons {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .sim-params-section {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 5px 0 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .sim-slider-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .sim-slider-row label {
+            flex: 0 0 54px;
+            color: #aaa;
+            font-size: 11px;
+            letter-spacing: 0.2px;
+        }
+
+        .sim-slider-row input[type="range"] {
+            flex: 1;
+            min-width: 0;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: #444;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .sim-slider-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #6b9;
+            cursor: pointer;
+            border: none;
+        }
+
+        .sim-slider-row input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #6b9;
+            cursor: pointer;
+            border: none;
+        }
+
+        .sim-slider-value {
+            flex: 0 0 40px;
+            text-align: right;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            color: #ccc;
+        }
+
+        .spawn-rate-btn {
+            padding: 6px 14px;
+            background: #222;
+            border: 1px solid #444;
+            color: #aaa;
+            font-size: 11px;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+            flex: 1;
+        }
+
+        .spawn-rate-btn:hover {
+            background: #333;
+            border-color: #6b9;
+            color: #fff;
+        }
+
+        .boundary-mode-section {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .boundary-mode-buttons {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .boundary-mode-btn {
+            padding: 6px 14px;
+            background: #222;
+            border: 1px solid #444;
+            color: #aaa;
+            font-size: 11px;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+            flex: 1;
+        }
+
+        .boundary-mode-btn:hover {
+            background: #333;
+            border-color: #6b9;
+            color: #fff;
+        }
+
+        .boundary-mode-btn.active {
+            border-color: #6b9;
+            color: #fff;
+            background: #333;
+        }
+
+        .boundary-edge-handles {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 90;
+        }
+
+        .boundary-edge-handle {
+            position: fixed;
+            left: 0;
+            top: 0;
+            box-sizing: border-box;
+            border: 2px solid rgba(102, 187, 153, 0.95);
+            background: rgba(14, 16, 15, 0.92);
+            border-radius: 3px;
+            pointer-events: auto;
+            touch-action: none;
+            z-index: 91;
+        }
+
+        .boundary-edge-handle[data-edge="top"],
+        .boundary-edge-handle[data-edge="bottom"] {
+            width: 28px;
+            height: 10px;
+            cursor: ns-resize;
+        }
+
+        .boundary-edge-handle[data-edge="left"],
+        .boundary-edge-handle[data-edge="right"] {
+            width: 10px;
+            height: 28px;
+            cursor: ew-resize;
+        }
+
+        .boundary-edge-handle:active {
+            background: rgba(102, 187, 153, 0.25);
+        }
+
+        .boundary-edge-label {
+            position: fixed;
+            left: 0;
+            top: 0;
+            pointer-events: none;
+            padding: 2px 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            font-variant-numeric: tabular-nums;
+            color: #dcdcdc;
+            background: rgba(14, 16, 15, 0.85);
+            border: 1px solid rgba(102, 187, 153, 0.6);
+            border-radius: 3px;
+            white-space: nowrap;
+            z-index: 92;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        label {
+            color: #ccc;
+            font-size: 14px;
+            min-width: 80px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 4px;
+            background: #222;
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #6b9;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            background: #6b9;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        #particleCount {
+            color: #ddd;
+            font-size: 14px;
+            min-width: 70px;
+            text-align: right;
+        }
+
+        #spawnRateCount {
+            color: #ccc;
+            font-size: 14px;
+            min-width: 70px;
+            text-align: right;
+        }
+
+        .performance-section {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .performance-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #ccc;
+            font-size: 11px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .performance-label {
+            color: #999;
+        }
+
+        .performance-value {
+            color: #ddd;
+            font-weight: 500;
+        }
+
+        .copy-button {
+            padding: 4px 10px;
+            background: #222;
+            border: 1px solid #444;
+            color: #aaa;
+            font-size: 10px;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+            align-self: flex-end;
+        }
+
+        .copy-button:hover {
+            background: #333;
+            border-color: #6b9;
+            color: #fff;
+        }
+
+        .copy-button:active {
+            background: #444;
+        }
+
+        .copy-button.copied {
+            background: #6b9;
+            border-color: #6b9;
+            color: #0a0a0a;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 6px;
+        }
+
+        button {
+            padding: 6px 14px;
+            background: #222;
+            border: 1px solid #444;
+            color: #aaa;
+            font-size: 11px;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+            flex: 1;
+        }
+
+        button:hover {
+            background: #333;
+            border-color: #6b9;
+            color: #fff;
+        }
+
+        button:active {
+            background: #444;
+        }
+
+        button.paused {
+            background: #333;
+            border-color: #6b9;
+            color: #fff;
+        }
+
+        button.paused:hover {
+            background: #3a3a3a;
+            border-color: #6b9;
+            color: #fff;
+        }
+
+        .settings-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 500;
+            background: rgba(0, 0, 0, 0.72);
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .settings-overlay.is-visible {
+            display: flex;
+        }
+
+        .settings-panel {
+            width: min(420px, 100%);
+            max-height: min(92vh, 640px);
+            overflow-y: auto;
+            background: rgba(14, 14, 14, 0.98);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 20px 22px;
+        }
+
+        .settings-panel h2 {
+            color: #e8e8e8;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .settings-hint {
+            color: #888;
+            font-size: 11px;
+            margin-bottom: 18px;
+            line-height: 1.45;
+        }
+
+        .setting-row {
+            margin-bottom: 16px;
+        }
+
+        .setting-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .setting-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            color: #ccc;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .setting-value {
+            font-family: 'Courier New', monospace;
+            color: #6b9;
+            font-size: 11px;
+        }
+
+        .settings-panel input[type="range"] {
+            width: 100%;
+            height: 6px;
+        }
+
+        .settings-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .settings-actions button.secondary {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particleCanvas"></canvas>
+    <div id="boundaryEdgeHandles" class="boundary-edge-handles" aria-hidden="true">
+        <div class="boundary-edge-handle" data-edge="top" title="Drag to move top edge"></div>
+        <div class="boundary-edge-handle" data-edge="right" title="Drag to move right edge"></div>
+        <div class="boundary-edge-handle" data-edge="bottom" title="Drag to move bottom edge"></div>
+        <div class="boundary-edge-handle" data-edge="left" title="Drag to move left edge"></div>
+        <div class="boundary-edge-label" data-edge-label="top"></div>
+        <div class="boundary-edge-label" data-edge-label="right"></div>
+        <div class="boundary-edge-label" data-edge-label="bottom"></div>
+        <div class="boundary-edge-label" data-edge-label="left"></div>
+    </div>
+    <div id="particleSelectionHud" class="particle-selection-hud">
+        <div class="particle-selection-banner">
+            <span id="particleSelectionCountLabel" class="particle-selection-count">0 selected</span>
+            <button type="button" class="particle-selection-clear" id="particleSelectionClearBtn" aria-label="Clear selection">×</button>
+        </div>
+        <div class="particle-selection-outline"></div>
+    </div>
+    <div class="controls">
+        <div class="performance-section">
+            <div class="performance-row">
+                <span class="performance-label">Particles:</span>
+                <span class="performance-value" id="particleCountDisplay">0</span>
+            </div>
+            <div class="performance-row">
+                <span class="performance-label">FPS:</span>
+                <span class="performance-value" id="fpsDisplay">0</span>
+            </div>
+            <div class="performance-row">
+                <span class="performance-label">Memory:</span>
+                <span class="performance-value" id="memoryDisplay">0 MB</span>
+            </div>
+            <div class="performance-row">
+                <span class="performance-label">Occupancy:</span>
+                <span class="performance-value" id="occupancyPercentDisplay">0%</span>
+            </div>
+        </div>
+        <div class="sim-params-section">
+            <div class="sim-slider-row">
+                <label for="particleSizeSlider">Size</label>
+                <input type="range" id="particleSizeSlider" min="1" max="24" step="1" value="1">
+                <span class="sim-slider-value" id="particleSizeValue">1</span>
+            </div>
+            <div class="sim-slider-row">
+                <label for="particleSpeedSlider">Speed</label>
+                <input type="range" id="particleSpeedSlider" min="0" max="1000" step="5" value="100">
+                <span class="sim-slider-value" id="particleSpeedValue">100%</span>
+            </div>
+        </div>
+        <div class="color-sliders">
+            <div class="color-slider-list" id="colorSliderList"></div>
+        </div>
+        <div class="spawn-rate-section">
+            <div class="spawn-rate-buttons" id="spawnRateButtons">
+                <button id="spawnRateToggle" class="spawn-rate-btn">1K</button>
+                <button id="fountainButton" class="spawn-rate-btn">Fountain</button>
+            </div>
+        </div>
+        <div class="boundary-mode-section">
+            <div class="boundary-mode-buttons">
+                <button type="button" id="boundaryModeToroidal" class="boundary-mode-btn active">Toroidal</button>
+                <button type="button" id="boundaryModeReflect" class="boundary-mode-btn">Reflect</button>
+            </div>
+        </div>
+        <div class="button-group">
+            <button id="pauseButton">Pause</button>
+            <button id="restartButton">Restart</button>
+        </div>
+    </div>
+
+    <div id="settingsOverlay" class="settings-overlay" aria-hidden="true">
+        <div class="settings-panel" role="dialog" aria-labelledby="settingsTitle">
+            <h2 id="settingsTitle">Camera settings</h2>
+            <p class="settings-hint">Edge pan reacts when the cursor is near the canvas edge (viewport). Wheel zoom anchors on the cursor. Middle-click (wheel button) drag pans the camera. Drag the green corner handles on the play-area outline to resize the boundary. Toroidal wraps particles; Reflect bounces them off the edges.</p>
+
+            <div class="setting-row">
+                <div class="setting-label">
+                    <span>Edge pan band (backing px)</span>
+                    <span class="setting-value" id="valEdgePanMargin">64</span>
+                </div>
+                <input type="range" id="sliderEdgePanMargin" min="8" max="200" step="2" value="64">
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <span>Edge pan speed (world units / sec)</span>
+                    <span class="setting-value" id="valEdgePanSpeed">800</span>
+                </div>
+                <input type="range" id="sliderEdgePanSpeed" min="50" max="4000" step="50" value="800">
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <span>Wheel zoom sensitivity</span>
+                    <span class="setting-value" id="valZoomSensitivity">0.001</span>
+                </div>
+                <input type="range" id="sliderZoomSensitivity" min="0.0002" max="0.008" step="0.0001" value="0.001">
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <span>Min zoom (× idle fit)</span>
+                    <span class="setting-value" id="valZoomMin">0.02</span>
+                </div>
+                <input type="range" id="sliderZoomMin" min="0.005" max="1" step="0.005" value="0.02">
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <span>Max zoom × idle fit</span>
+                    <span class="setting-value" id="valZoomMax">480</span>
+                </div>
+                <input type="range" id="sliderZoomMax" min="4" max="960" step="1" value="480">
+            </div>
+            <div class="settings-actions">
+                <button type="button" class="secondary" id="fitWorldButton">Reset view (fit world)</button>
+                <button type="button" id="closeSettingsButton">Close</button>
+            </div>
+        </div>
+    </div>
+    <script src="particles.js"></script>
+    <script>
+        // Suppress console errors from browser extensions (these don't affect functionality)
+        const originalError = console.error;
+        console.error = function(...args) {
+            // Filter out Canvas API errors from browser extensions
+            const message = args.join(' ');
+            if (message.includes('api/v1/courses') || 
+                message.includes('Better Canvas') || 
+                (message.includes('Unexpected token') && message.includes('<!DOCTYPE'))) {
+                // Silently ignore these extension-related errors
+                return;
+            }
+            // Log other errors normally
+            originalError.apply(console, args);
+        };
+        
+        // Ensure particle system initializes even if there are extension errors
+        window.addEventListener('error', function(e) {
+            // Ignore errors from browser extensions
+            if (e.message && (
+                e.message.includes('api/v1/courses') || 
+                e.message.includes('Better Canvas') ||
+                e.message.includes('Unexpected token')
+            )) {
+                e.preventDefault();
+                return false;
+            }
+        }, true);
+    </script>
+</body>
+</html>
